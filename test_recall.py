@@ -1348,5 +1348,42 @@ class OpenCodeSourceTests(unittest.TestCase):
 
         execute.assert_called_once_with(["opencode", "--session", "ses_123"], cwd="/work/project")
 
+
+class CortexCodeSourceTests(unittest.TestCase):
+    def test_indexes_history_with_cwd_from_sidecar(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            sid = "e87bb7e0-d9ea-4272-a3d4-c09584e73631"
+            (root / f"{sid}.json").write_text(json.dumps({"working_directory": "/work/proj"}))
+            history = root / f"{sid}.history.jsonl"
+            records = [
+                {"role": "user", "user_sent_time": "2026-12-23T03:23:28Z", "content": [
+                    {"type": "text", "text": "<system-reminder>boilerplate</system-reminder>"},
+                    {"type": "text", "text": "tune the retry backoff"}]},
+                {"role": "assistant", "assistant_sent_time": "2026-12-23T03:23:40Z", "content": [
+                    {"type": "thinking", "thinking": {"text": "pondering", "signature": "x"}},
+                    {"type": "tool_use", "tool_use": {"name": "bash", "input": {"command": "ls"}}}]},
+                {"role": "user", "content": [{"type": "tool_result", "tool_result": {
+                    "name": "bash", "content": [{"type": "text", "text": "file.txt"},
+                                                {"type": "document", "source": {"data": "AAAA"}}]}}]},
+            ]
+            history.write_text("\n".join(json.dumps(r) for r in records) + "\n")
+            source = recall.CortexCodeSource(root)
+            conn = sqlite3.connect(":memory:")
+            conn.row_factory = sqlite3.Row
+            recall.init_db(conn)
+            self.assertEqual(source.files(), [history])
+            self.assertEqual(indexing._reindex_file(conn, source, history, None, False), 3)
+            rows = conn.execute("SELECT session_id,project,role,text,nl_text FROM messages ORDER BY line_no").fetchall()
+            self.assertEqual({r["session_id"] for r in rows}, {sid})
+            self.assertEqual({r["project"] for r in rows}, {"/work/proj"})
+            self.assertEqual(rows[0]["text"], "tune the retry backoff")   # reminder dropped
+            self.assertIn("[tool: bash]", rows[1]["text"])
+            self.assertEqual(rows[1]["nl_text"], "")
+            self.assertEqual(rows[2]["role"], "tool")
+            self.assertNotIn("AAAA", rows[2]["text"])
+            conn.close()
+
+
 if __name__ == "__main__":
     unittest.main()

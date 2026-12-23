@@ -88,7 +88,7 @@ TUI_MIN_QUERY_CHARS = 2
 
 from recall_core.ingestion import (
     CHUNK_MAX, CHUNK_TARGET, EMBED_MODEL, ChatGPTSource, ClaudeCodeSource,
-    CodexSource, OpenCodeSource, PiSource, Source, _cap, _chatgpt_path,
+    CodexSource, CortexCodeSource, OpenCodeSource, PiSource, Source, _cap, _chatgpt_path,
     _codex_root, _codex_text, _epoch,
     _flatten_content, _nl_content, _pi_flatten, _pi_root,
 )
@@ -663,7 +663,7 @@ _TAG = {  # resume_status → (project tag, legend line)
 
 
 _SRC_LABEL = {"claude-code": "claude", "pi": "pi", "codex": "codex",
-              "opencode": "opencode", "chatgpt": "chatgpt"}
+              "cortex": "cortex", "opencode": "opencode", "chatgpt": "chatgpt"}
 
 
 def _src_label(source) -> str:
@@ -839,6 +839,8 @@ def _resume(sid, status, path, source="claude-code", resume_arg=None,
         argv = ["pi", "--session", resume_arg]
     elif source == "codex":
         argv = ["codex", "resume", resume_arg]
+    elif source == "cortex":
+        argv = ["cortex", "resume", resume_arg]
     elif source == "opencode":
         argv = ["opencode", "--session", resume_arg]
     else:
@@ -2611,7 +2613,7 @@ def _add_search_flags(p):
     mode.add_argument("-s", "--semantic", action="store_true", help="semantic (meaning) mode")
     p.add_argument("--typo", action="store_true", help="fuzzy: tolerate typos (edit-distance)")
     p.add_argument("--project", help="filter: project path substring")
-    p.add_argument("--source", choices=["claude", "pi", "codex", "opencode", "chatgpt"], help="filter: harness")
+    p.add_argument("--source", choices=["claude", "pi", "codex", "cortex", "opencode", "chatgpt"], help="filter: harness")
     p.add_argument("--role", choices=["user", "assistant"], help="filter: message role")
     p.add_argument("--since", help="filter: on/after YYYY-MM-DD")
     p.add_argument("--until", help="filter: on/before YYYY-MM-DD")
@@ -2645,7 +2647,7 @@ def main(argv=None):
     pgraph.add_argument("--format", choices=["json", "dot", "html"], default="json",
                         help="output format: json, dot, or a self-contained html explorer (default: json)")
     pgraph.add_argument("-o", "--output", help="write to a file instead of stdout")
-    pgraph.add_argument("--source", choices=["claude", "pi", "codex", "opencode", "chatgpt"], help="filter: harness")
+    pgraph.add_argument("--source", choices=["claude", "pi", "codex", "cortex", "opencode", "chatgpt"], help="filter: harness")
     pgraph.add_argument("--project", help="filter: project path substring")
     pgraph.add_argument("--since", help="filter: on/after YYYY-MM-DD")
     pgraph.add_argument("--until", help="filter: on/before YYYY-MM-DD")
@@ -2673,7 +2675,7 @@ def main(argv=None):
     tmode.add_argument("-s", "--semantic", action="store_true", help="start in semantic mode")
     pt.add_argument("--typo", action="store_true", help="fuzzy: tolerate typos")
     pt.add_argument("--project", help="filter: project path substring")
-    pt.add_argument("--source", choices=["claude", "pi", "codex", "opencode", "chatgpt"], help="filter: harness")
+    pt.add_argument("--source", choices=["claude", "pi", "codex", "cortex", "opencode", "chatgpt"], help="filter: harness")
     pt.add_argument("--role", choices=["user", "assistant"], help="filter: message role")
     pt.add_argument("--since", help="filter: on/after YYYY-MM-DD")
     pt.add_argument("--until", help="filter: on/before YYYY-MM-DD")
