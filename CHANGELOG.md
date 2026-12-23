@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/viggy28/recall/compare/v0.6.0...v0.7.0) (2026-12-23)
+
+
+### Features
+
+* index Cortex Code sessions and add portable agent skill ([8c20213](https://github.com/viggy28/recall/commit/8c20213604b3babcc0edcfab308ed568e42a78c3))
+* index Cortex Code sessions and add portable agent skill ([44259e4](https://github.com/viggy28/recall/commit/44259e452a80c7692742e2755345981ea200d8cb))
+
+
+### Bug Fixes
+
+* update contexts from selected sessions ([f64d919](https://github.com/viggy28/recall/commit/f64d919fdf56db8e4cb8d7548f0c28c68db47b53))
+
 ## [0.6.0](https://github.com/viggy28/recall/compare/v0.5.0...v0.6.0) (2026-11-14)
 
 
