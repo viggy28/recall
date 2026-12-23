@@ -8,7 +8,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .ingestion import ChatGPTSource, ClaudeCodeSource, CodexSource, OpenCodeSource, PiSource, _epoch
+from .ingestion import ChatGPTSource, ClaudeCodeSource, CodexSource, CortexCodeSource, OpenCodeSource, PiSource, _epoch
 
 HOME = Path.home()
 STATE_DIR = HOME / ".recall"
@@ -242,6 +242,8 @@ def _reindex_file(conn, source, path, row, full: bool):
     # append `project` is already restored from the stored file row, so a source
     # whose cwd lives only in the line-1 header (Pi) doesn't need it re-read.
     if project is None:
+        project = source.file_project(path)
+    if project is None:
         for rec, _ in records:
             cwd = source.record_cwd(rec)
             if cwd:
@@ -281,7 +283,7 @@ def _reindex_file(conn, source, path, row, full: bool):
 
 
 # harnesses indexed together — a single DB holds all sources, results mix + tag.
-SOURCES = [ClaudeCodeSource, PiSource, CodexSource, OpenCodeSource, ChatGPTSource]
+SOURCES = [ClaudeCodeSource, PiSource, CodexSource, CortexCodeSource, OpenCodeSource, ChatGPTSource]
 
 
 def _index_opencode(conn, source, full=False, purge_missing=False, quiet=False):

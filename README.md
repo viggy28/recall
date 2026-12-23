@@ -52,6 +52,17 @@ python3 recall.py recent
 
 You can also install the `recall` command from this checkout. See the [usage guide](docs/usage.md) for setup and all available commands.
 
+### Claude Code and Cortex Code
+
+Cortex Code sessions (`~/.snowflake/cortex/conversations`) are indexed alongside the others; filter with `--source cortex`. To let an agent search your history, install the portable skill (both harnesses read `SKILL.md`):
+
+```bash
+ln -s "$PWD/integrations/agent-skill" ~/.claude/skills/recall
+ln -s "$PWD/integrations/agent-skill" ~/.snowflake/cortex/skills/recall
+```
+
+The skill shells out to the `recall` CLI. Model-backed context creation is still Pi-only.
+
 ## Knowledge graphs
 
 `recall graph` extracts named entities locally with a deterministic, dependency-free

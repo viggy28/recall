@@ -37,6 +37,12 @@ def _codex_root() -> Path:
     return (Path(home).expanduser() if home else HOME / ".codex") / "sessions"
 
 
+def _cortex_root() -> Path:
+    """Cortex Code's conversations dir (~/.snowflake/cortex/conversations)."""
+    env = os.environ.get("CORTEX_CONVERSATIONS_DIR")
+    return Path(env).expanduser() if env else HOME / ".snowflake" / "cortex" / "conversations"
+
+
 def _opencode_db() -> Path:
     """OpenCode's SQLite database, honoring its documented path overrides."""
     value = os.environ.get("OPENCODE_DB")
@@ -204,6 +210,10 @@ class Source:
         """ISO-8601 timestamp for this record (parsed by _epoch)."""
         return record.get("timestamp")
 
+    def file_project(self, path: Path):
+        """Project path recorded outside the transcript (e.g. a sidecar file), if any."""
+        return None
+
     def record_session_id(self, record: dict, path: Path) -> str:
         """Session id for a record; whole-document exports may override this."""
         return self.session_id(path)
@@ -308,6 +318,92 @@ class PiSource(Source):
                 return None
             return (_cap(text), "", "tool", "toolResult")
         return None
+
+
+class CortexCodeSource(Source):
+    """Snowflake Cortex Code transcripts under ~/.snowflake/cortex/conversations/.
+
+    Layout: `<uuid>.history.jsonl` (one message per line: `{role, content:[blocks]}`)
+    beside a `<uuid>.json` metadata file that carries `working_directory`. Block
+    vocabulary: `text`, `thinking` ({text,signature}), `tool_use` and `tool_result`
+    (payload nested under a key of the same name). Tool results can embed base64
+    documents, which are dropped to `[document]`.
+    """
+    name = "cortex"
+
+    def __init__(self, root: Path | None = None):
+        self.root = root or _cortex_root()
+
+    def files(self) -> list[Path]:
+        if not self.root.exists():
+            return []
+        return sorted(self.root.glob("*.history.jsonl"))
+
+    @staticmethod
+    def session_id(path: Path) -> str:
+        return path.name.removesuffix(".history.jsonl")
+
+    def file_project(self, path: Path):
+        try:
+            meta = json.loads(path.with_name(self.session_id(path) + ".json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return meta.get("working_directory") if isinstance(meta, dict) else None
+
+    def record_ts(self, record: dict):
+        return record.get("assistant_sent_time") or record.get("user_sent_time") or record.get("created_on")
+
+    @staticmethod
+    def _flatten(content) -> tuple[str, str]:
+        """Return (full text, natural-language text) for a Cortex content value."""
+        if isinstance(content, str):
+            return content, content
+        if not isinstance(content, list):
+            return "", ""
+        full: list[str] = []
+        nl: list[str] = []
+        for b in content:
+            if not isinstance(b, dict):
+                continue
+            t = b.get("type")
+            if t == "text":
+                text = b.get("text", "")
+                if text.lstrip().startswith("<system-reminder>"):
+                    continue          # harness boilerplate injected into user turns
+                full.append(text)
+                nl.append(text)
+            elif t == "thinking":
+                th = b.get("thinking")
+                full.append(th.get("text", "") if isinstance(th, dict) else (th or ""))
+            elif t == "tool_use":
+                tu = b.get("tool_use") or {}
+                inp = json.dumps(tu.get("input", {}), ensure_ascii=False)
+                if len(inp) > MAX_TOOL_INPUT:
+                    inp = inp[:MAX_TOOL_INPUT] + "…"
+                full.append(f"[tool: {tu.get('name', '')}] {inp}")
+            elif t == "tool_result":
+                for c in (b.get("tool_result") or {}).get("content") or []:
+                    if not isinstance(c, dict):
+                        continue
+                    if c.get("type") == "text":
+                        full.append(c.get("text", ""))
+                    elif c.get("type"):
+                        full.append(f"[{c['type']}]")     # document/image: drop base64
+        return "\n".join(p for p in full if p), "\n".join(p for p in nl if p)
+
+    def extract(self, record: dict) -> tuple[str, str, str, str] | None:
+        role = record.get("role")
+        if role not in ("user", "assistant"):
+            return None
+        text, nl = self._flatten(record.get("content"))
+        if not text:
+            return None
+        content = record.get("content")
+        tool_only = (role == "user" and isinstance(content, list) and not nl
+                     and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content))
+        if tool_only:
+            return (_cap(text), "", "tool", "toolResult")
+        return (_cap(text, marker=True), _cap(nl), role, role)
 
 
 _UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
